@@ -68,4 +68,4 @@ FastBEST was developed through an AI-assisted research workflow, including algor
 
 ## Licensing and citation
 
-See `fastbest/LICENSE`, `fastbest/THIRD_PARTY.md`, and `CITATION.cff`. The existing copyright-holder placeholder requires confirmation before public distribution. External comparison implementations are not bundled in full; their permissions and any derived workloads/patches must be reviewed before public redistribution. The historical harness, drivers, copied and derived query workloads, and detailed logs are not included in this preview. The full archive is retained privately. The included numerical results support consistency checking, not complete reproduction.
+See `fastbest/LICENSE`, `fastbest/THIRD_PARTY.md`, and `CITATION.cff`. External comparison implementations are not bundled in full; their permissions and any derived workloads/patches must be reviewed before public redistribution. The historical harness, drivers, copied and derived query workloads, and detailed logs are not included in this preview. The full archive is retained privately. The included numerical results support consistency checking, not complete reproduction.
