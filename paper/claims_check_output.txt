@@ -1,0 +1,123 @@
+PASS  Robust: released BEST build (s): stated 21-586, data 21.05-586.1
+PASS  Robust: FastBEST build (ms): stated 11-14, data 10.82-13.99
+PASS  speed-up factors vs released BEST: stated 1400-51000, data 1397-5.15e+04
+PASS  REI k=128 known cpython: frequency: stated 0.07, data 0.0702996
+PASS  REI k=128 known cpython: greedy: stated 0.465, data 0.464777
+PASS  REI k=128 known acl: frequency: stated 0.349, data 0.349171
+PASS  REI k=128 known acl: greedy: stated 0.506, data 0.505972
+PASS  random identity instances, prep identical: stated 1000, data 1000
+PASS  parallel BEST differs in: stated 143, data 143
+PASS  1 GiB: trigram builds x faster: stated 8.5, data 8.46956
+PASS  1 GiB: trigram index x larger: stated 8.9, data 8.90539
+PASS  1 GiB: trigram precision: stated 0.555, data 0.555477
+PASS  1 GiB: FastBEST precision: stated 0.352, data 0.352269
+PASS  1 GiB: trigram ms/query: stated 2.8, data 2.84734
+PASS  1 GiB: FastBEST ms/query: stated 5.2, data 5.1826
+PASS  1 GiB: FastBEST build s: stated 112, data 111.528
+PASS  1 GiB: trigram build s: stated 13, data 13.1681
+PASS  1 GiB: trigram MiB: stated 2834, data 2833.73
+PASS  1 GiB: FastBEST MiB: stated 318, data 318.204
+PASS  1 GiB: FastBEST prep s: stated 38, data 37.9521
+PASS  1 GiB: FastBEST select s: stated 72, data 72.4858
+PASS  1 GiB records (millions): stated 20.9, data 20.8537
+PASS  1 GiB ripgrep ms/query: stated 254, data 253.843
+PASS  1 GiB literal scan ms/query: stated 458, data 458.481
+PASS  1 GiB RE2 ms/query: stated 1605, data 1605.43
+PASS  1 GiB one-pass whole set s: stated 22, data 22.4122
+PASS  1 GiB trigram build+query s: stated 19, data 18.8628
+PASS  1 GiB FastBEST build+query s: stated 122, data 121.893
+PASS  FastBEST vs ripgrep per query: stated 49, data 48.9799
+PASS  FastBEST payback vs ripgrep (queries): stated 450, data 448.515
+PASS  1 GiB build memory above data, GB (FastBEST): stated 3.0, data 2.97834
+PASS  1 GiB build memory above data, GB (trigram): stated 3.0, data 2.96197
+PASS  1 GiB loaded data GB: stated 1.2, data 1.19045
+PASS  FastBEST / bit-vector precision ratio: stated 3-46, data 3.097-46.22
+PASS  bit-vector / FastBEST time ratio: stated 10-26, data 9.948-25.8
+PASS  FastBEST K2000 precision 128M: stated 0.731, data 0.731421
+PASS  FastBEST K2000 precision 256M: stated 0.703, data 0.703122
+PASS  FastBEST K2000 build 128M: stated 61, data 60.5766
+PASS  FastBEST K2000 build 256M: stated 116, data 115.697
+PASS  held-out 128M FastBEST: stated 0.014, data 0.0136999
+PASS  held-out 128M trigram: stated 0.843, data 0.84315
+PASS  held-out 256M FastBEST: stated 0.011, data 0.0107773
+PASS  held-out 256M trigram: stated 0.824, data 0.823913
+PASS  exact vs sampled bit vectors at 128M give the same precision: stated 1, data 1
+PASS  scale: false negatives + spurious: stated 0, data 0
+PASS  CPython held-out FastBEST: stated 0.602, data 0.601628
+PASS  CPython held-out trigram: stated 0.939, data 0.9394
+PASS  CPython unseen FastBEST: stated 0.019, data 0.0185585
+PASS  CPython unseen FastBEST budget: stated 0.097, data 0.0970991
+PASS  CPython unseen trigram: stated 0.294, data 0.294238
+PASS  trigram / FastBEST on unseen: stated 2.6-15, data 2.604-15.85
+PASS  augmentation: unseen before: stated 0.097, data 0.0970991
+PASS  augmentation: unseen after (4000): stated 0.003, data 0.0030348
+PASS  keys shared with REI (%): stated 94-100, data 93.75-100
+PASS  precision difference to REI: stated -0.002-0.025, data -0.0016-0.0252
+PASS  CPython k=512 held-out frequency: stated 0.595, data 0.595287
+PASS  CPython k=512 held-out greedy: stated 0.502, data 0.501639
+PASS  max exact-greedy selection time (s): stated 0.57, data 0.571967
+PASS  number of greedy runs: stated 203, data 203
+PASS  prep released s: stated 211, data 210.734
+PASS  prep FastBEST s: stated 0.43, data 0.426707
+PASS  eval reduction, cardinality: stated 127-262, data 127.3-262.1
+PASS  eval reduction, budget: stated 42-193, data 41.97-192.9
+PASS  E/G: stated 1.0-7.7, data 1.019-7.726
+PASS  8 CPython batches one-pass s: stated 0.46, data 0.456444
+PASS  8 CPython batches index totals s: stated 1.3-2.0, data 1.324-1.977
+PASS  8 CPython batches RE2 s: stated 27, data 27.3867
+PASS  LogHub FastBEST MiB: stated 1.1, data 1.11616
+PASS  LogHub trigram MiB: stated 12.8, data 12.8296
+PASS  LogHub data MiB: stated 3.7, data 3.69
+PASS  ACL FastBEST precision: stated 0.214, data 0.214486
+PASS  ACL FastBEST p95 ms: stated 14, data 14.1077
+PASS  CPython FastBEST build peak MiB: stated 116, data 115.535
+PASS  framework heap / estimate: stated 2.0-3.3, data 2.017-3.326
+PASS  FastBEST build peak / index: stated 5-55, data 5.548-55.66
+PASS  raw serialized vs estimate, max deviation %: stated 2.0, data 2.20039
+PASS  extractor: random regexes: stated 1500, data 1500
+PASS  extractor: framework with literals: stated 531, data 531
+PASS  extractor: framework unsound: stated 171, data 171
+PASS  extractor: FastBEST with literals: stated 768, data 768
+PASS  extractor: FastBEST unsound: stated 0, data 0
+PASS  LogHub rules: stated 1139, data 1139
+PASS  LogHub rules framework finds none: stated 32, data 32
+PASS  Enron none framework: stated 44, data 44
+PASS  Enron none FastBEST: stated 37, data 37
+PASS  extractors agree on all of cpython/train: stated 2000, data 2000
+PASS  extractors agree on all of cpython/eval_random: stated 1000, data 1000
+PASS  extractors agree on all of acl/train: stated 1000, data 1000
+PASS  extractors agree on all of robust/train: stated 500, data 500
+PASS  extractors agree on all of linux/train: stated 2000, data 2000
+PASS  tests: selection orders: stated 4400, data 4400
+PASS  tests: matching pairs (millions): stated 33, data 33.331
+PASS  tests: end-to-end queries: stated 9600, data 9600
+PASS  tests: configurations: stated 48, data 48
+PASS  tests: checks (millions): stated 5.9, data 5.91226
+PASS  tests: failures: stated 0, data 0
+PASS  ACL records: stated 135644, data 135644
+PASS  Enron-Spam records: stated 33665, data 33665
+PASS  LogHub lines: stated 28000, data 28000
+PASS  verified query evaluations > 1.1 million (stated 1.1M lower bound): stated 1, data 1
+PASS  scenario B payback (queries): stated 100-860, data 97.19-858.2
+PASS  scenario B latency reduction trigram/FastBEST: stated 13-60, data 13.18-60.11
+PASS  scenario B latency reduction bit vectors: stated 3.6-14, data 3.621-14.18
+PASS  variance runs: stated 138, data 138
+PASS  variance: deterministic precision in every group: stated 1, data 1
+PASS  variance: no false negative: stated 0, data 0
+PASS  search CV >= 0.2 s (%): stated 2-15, data 2.189-14.59
+PASS  build CV (%): stated 1-11, data 1.262-10.89
+PASS  short-search CV max (%): stated 30, data 29.9163
+PASS  repeated speed-up K=20: stated 1900-2300, data 1889-2292
+PASS  mean speed-up K=20: stated 2000, data 2022.34
+PASS  repeated speed-up K=100: stated 18000-24000, data 1.834e+04-2.367e+04
+PASS  mean speed-up K=100: stated 21000, data 20860.5
+PASS  litscan / FastBEST search, all pairs: stated 11-17, data 11.44-17.28
+PASS  framework trigram / FastBEST build (mean ratio): stated 1.45-1.45, data 1.445-1.455
+PASS  FastBEST / multiscan search on train, all pairs: stated 1.25-1.7, data 1.254-1.695
+PASS  cross-check runs identical: stated 4, data 4
+PASS  cross-check cpython K keys: stated 894, data 894
+PASS  cross-check acl K keys: stated 942, data 942
+PASS  cross-check cpython B keys: stated 637, data 637
+PASS  cross-check acl B keys: stated 322, data 322
+
+121 of 121 prose claims match the raw data; 0 do not.

@@ -1,0 +1,9 @@
+{
+ "runs": 844,
+ "failed": [],
+ "query_evaluations": 857798,
+ "false_negatives": 0,
+ "spurious_results": 0,
+ "queries_with_unsound_literals": 0,
+ "missing_truth_check": []
+}

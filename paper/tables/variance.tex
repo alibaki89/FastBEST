@@ -1,0 +1,31 @@
+\begin{tabular}{lllrrr}\toprule
+Part & Queries & Method & Runs & Build (s), mean $\pm$ sd & Search (s), mean $\pm$ sd [min, max]\\\midrule
+A & cpython eval random & fastbest c0.1 & 5 & 1.02 $\pm$ 0.06 & 0.453 $\pm$ 0.043 [0.425, 0.526]\\
+A & cpython eval random & free n4 c0.1 & 5 & 6.10 $\pm$ 0.11 & 0.595 $\pm$ 0.026 [0.571, 0.639]\\
+A & cpython eval random & litscan & 5 & -- & 6.162 $\pm$ 0.142 [6.018, 6.356]\\
+A & cpython eval random & multiscan & 5 & -- & 0.404 $\pm$ 0.024 [0.383, 0.437]\\
+A & cpython eval random & none & 5 & -- & 17.732 $\pm$ 0.689 [16.851, 18.555]\\
+A & cpython eval random & sig freq k256 & 5 & 0.40 $\pm$ 0.02 & 0.891 $\pm$ 0.032 [0.861, 0.934]\\
+A & cpython eval random & sig incr k256 & 5 & 0.78 $\pm$ 0.03 & 0.842 $\pm$ 0.047 [0.792, 0.911]\\
+A & cpython eval random & trigram framework & 5 & 1.48 $\pm$ 0.11 & 0.361 $\pm$ 0.029 [0.335, 0.407]\\
+A & cpython train & fastbest c0.1 & 5 & 1.09 $\pm$ 0.12 & 0.870 $\pm$ 0.057 [0.788, 0.940]\\
+A & cpython train & free n4 c0.1 & 5 & 6.15 $\pm$ 0.15 & 1.230 $\pm$ 0.102 [1.150, 1.381]\\
+A & cpython train & litscan & 5 & -- & 13.308 $\pm$ 0.291 [12.862, 13.624]\\
+A & cpython train & multiscan & 5 & -- & 0.594 $\pm$ 0.028 [0.554, 0.629]\\
+A & cpython train & none & 5 & -- & 32.804 $\pm$ 0.985 [31.581, 33.779]\\
+A & cpython train & sig freq k256 & 5 & 0.38 $\pm$ 0.01 & 1.740 $\pm$ 0.043 [1.682, 1.778]\\
+A & cpython train & sig incr k256 & 5 & 0.79 $\pm$ 0.04 & 1.370 $\pm$ 0.037 [1.331, 1.419]\\
+A & cpython train & trigram framework & 5 & 1.58 $\pm$ 0.13 & 0.754 $\pm$ 0.023 [0.721, 0.781]\\
+B & robust eval & best c0.2 K100 & 3 & 303.44 $\pm$ 3.83 & 0.023 $\pm$ 0.007 [0.018, 0.031]\\
+B & robust eval & best c0.2 K20 & 5 & 25.58 $\pm$ 0.89 & 0.069 $\pm$ 0.018 [0.052, 0.097]\\
+B & robust eval & fastbest c0.2 K100 & 5 & 0.0145 $\pm$ 0.0014 & 0.019 $\pm$ 0.003 [0.017, 0.025]\\
+B & robust eval & fastbest c0.2 K20 & 5 & 0.0127 $\pm$ 0.0005 & 0.058 $\pm$ 0.009 [0.053, 0.075]\\
+C & cpython eval random & fbb fastbest B4N & 5 & 0.91 $\pm$ 0.08 & 1.533 $\pm$ 0.134 [1.403, 1.751]\\
+C & cpython eval random & fbb litscan & 5 & -- & 5.477 $\pm$ 0.143 [5.321, 5.652]\\
+C & cpython eval random & fbb multiscan & 5 & -- & 0.367 $\pm$ 0.032 [0.333, 0.411]\\
+C & cpython eval random & fbb trigram & 5 & 0.41 $\pm$ 0.02 & 0.249 $\pm$ 0.036 [0.214, 0.300]\\
+C & cpython train & fbb fastbest B4N & 5 & 0.89 $\pm$ 0.08 & 0.518 $\pm$ 0.043 [0.462, 0.570]\\
+C & cpython train & fbb litscan & 5 & -- & 11.122 $\pm$ 0.306 [10.800, 11.462]\\
+C & cpython train & fbb multiscan & 5 & -- & 0.555 $\pm$ 0.075 [0.463, 0.648]\\
+C & cpython train & fbb trigram & 5 & 0.34 $\pm$ 0.03 & 0.425 $\pm$ 0.035 [0.377, 0.458]\\
+\bottomrule\end{tabular}

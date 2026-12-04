@@ -1,0 +1,5 @@
+database error on server
+login accepted
+connection failed
+disk warning
+backup completed

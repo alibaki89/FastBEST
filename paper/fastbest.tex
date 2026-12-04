@@ -1,0 +1,556 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,amsthm,booktabs,graphicx,xcolor,enumitem,multirow}
+\usepackage{algorithm,algpseudocode}
+\usepackage{adjustbox}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}\newtheorem{definition}[theorem]{Definition}
+\newcommand{\Cand}{\mathcal{C}}
+\newcommand{\Lit}{\mathrm{Lit}}
+\newcommand{\occ}{\mathrm{occ}}
+\newcommand{\Cov}{\mathrm{Cov}}
+\setlist{itemsep=1pt,topsep=3pt}
+\title{FastBEST: Making Exact Benefit-Based N-Gram Selection Practical for Regular Expression Indexing}
+\author{Ali Baki\\\small M.Sc. Computer Science Student, University of Stuttgart}
+\date{December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Query-aware n-gram indexes speed up regular-expression search by indexing only substrings that help a known workload. BEST (Hore et al., CIKM 2004) is the classical benefit-based selector. It greedily picks the substrings that rule out the most still-uncovered (query, record) pairs. It recomputes every candidate's benefit in every round, and the two most recent studies of the area treat it as too expensive to run at their scale. We present \emph{FastBEST}, an exact reformulation of BEST's preparation and greedy loop. It combines three established techniques:
+\begin{itemize}[leftmargin=*,noitemsep]
+\item one Aho--Corasick pass over the data, run on the suffix trie of the workload's literals;
+\item a coverage state factored into one record set per query;
+\item lazy evaluation of benefits.
+\end{itemize}
+We prove that FastBEST selects the same keys in the same order as the reference greedy, including tie-breaking, under both of BEST's utility functions. We confirm this on 1{,}000 randomised instances and on real workloads against the released implementation, which FastBEST outruns by factors of 1{,}400 to 51{,}000 in single runs; repeated runs agree to within a factor of about 1.3. On the published robustness test the released BEST takes 21--586\,s and FastBEST 11--14\,ms. Benefit-based selection becomes cheap enough to use where it was previously dismissed: with REI's own index layout and storage, it raises filtering precision on known query workloads from 0.070 to 0.465 (code search) and from 0.349 to 0.506 (author names).
+
+We report as carefully where FastBEST does \emph{not} help:
+\begin{itemize}[leftmargin=*,noitemsep]
+\item queries whose literals were not in the training workload, where trigram and sparse n-gram indexes filter far better;
+\item a known rule set applied in bulk, where one multi-pattern scan beats building any index;
+\item large corpora, where a compact trigram index builds about 8.5 times faster and filters better, though its index is about nine times larger.
+\end{itemize}
+We also report a sound literal extractor that repairs an unsound one in the benchmark framework, a standalone open implementation with automated tests, and measurements up to 1\,GiB.
+\end{abstract}
+
+% ------------------------------------------------------------------------------------------------------------
+\section{Introduction}
+A regular-expression search over a large collection of records (log lines, source lines, documents) is usually answered in two steps. An index of substrings (\emph{grams}) first selects candidate records that contain every gram the query requires. A regex engine then verifies the candidates. Two families of gram indexes are in use.
+\begin{itemize}
+\item \textbf{Full-gram indexes} store every gram of a fixed shape, independent of the queries. Examples are trigram indexes in PostgreSQL's \texttt{pg\_trgm}~\cite{pgtrgm}, Google Code Search~\cite{cox2012trigram} and Zoekt~\cite{zoekt}, and GitHub's sparse n-grams~\cite{github2023blackbird,sparsengrams}.
+\item \textbf{Selective indexes} store only grams chosen for a workload: FREE~\cite{cho2002free}, BEST~\cite{hore2004best}, LPMS~\cite{tsang2011lpms} and, recently, REI~\cite{zhang2025rei}.
+\end{itemize}
+
+BEST is the benefit-based member of the second family. Given training queries and the data, it picks grams greedily by how many still-uncovered (query, record) pairs each gram would rule out, optionally per unit of index space. The objective is a coverage function, so the greedy carries the usual approximation guarantees~\cite{nemhauser1978,khuller1999}. Its cost has kept it out of practice. The reference algorithm recomputes every candidate's benefit in every round~\cite{hore2004best,ibm2009patent}. The 2025 evaluation of n-gram selection strategies~\cite{zhang2025eval} describes BEST's runtime as impractical on large text and caps its runs at three hours. REI~\cite{zhang2025rei}, a 2025 log-indexing system, ranks bigrams by query frequency instead, after its incremental-benefit analysis ran for hours even on a reduced candidate set.
+
+This paper removes that cost without changing BEST's output, and then asks the question the cost had blocked: \emph{when is exact benefit-based selection worth having?}
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item \textbf{FastBEST, an exact accelerated BEST} (\cref{sec:algo}). One Aho--Corasick~\cite{aho1975} pass over the suffix trie of the workload's literals computes BEST's candidate set and posting lists. A factored coverage state keeps one record set per query instead of a query--record matrix. Lazy evaluation~\cite{minoux1978,leskovec2007celf} re-scores only the heap top. Each technique is established; we found no published combination of them for BEST.
+\item \textbf{Proofs of exactness} (\cref{sec:proofs}). The keys, their order and the tie-breaking equal the reference greedy for both of BEST's utility functions (key count and storage budget), including under floating-point utilities. The empirical checks are: 1{,}000 randomised instances; four real configurations against the released implementation of~\cite{zhang2025eval}; and 4{,}400 selection orders against an independent naive reference in our test suite.
+\item \textbf{An evaluation of where it pays} (\cref{sec:eval}). We compare FastBEST against REI's selection rule at REI's granularity, against trigram and sparse n-gram indexes, and against optimised scans (ripgrep~\cite{ripgrep}, one-pass multi-literal scanning), from 200{,}000 records to 1\,GiB. Every result set is verified against brute-force matching.
+\item \textbf{A sound literal extractor and a standalone implementation} (\cref{sec:literals,sec:impl}). The benchmark framework's literal extractor is unsound on 171 of 1{,}500 random regexes; ours is proved sound and walks RE2's own parse tree~\cite{re2}. The implementation is released with automated correctness tests and benchmark scripts.
+\end{enumerate}
+
+\paragraph{What FastBEST is not.} It is not a better general-purpose regex index.
+\begin{itemize}
+\item On queries whose literals the training workload never contained, a trigram index is 2.6 to 15 times more precise.
+\item A rule set known in advance and applied in bulk is answered faster by one multi-pattern scan than by building any index.
+\item On a 1\,GiB corpus a compact trigram index builds 8.5 times faster than FastBEST and is more precise, at the price of an index 8.9 times larger.
+\end{itemize}
+FastBEST's niche is recurring queries arriving one at a time against a space budget, for example saved searches over retained logs. Its broader value is that it makes exact benefit-based selection available as a building block.
+
+% ------------------------------------------------------------------------------------------------------------
+\section{Background and related work}\label{sec:related}
+\paragraph{Gram selection for regex indexing.}
+\begin{itemize}
+\item \textbf{FREE}~\cite{cho2002free} indexes a prefix-free set of \emph{useful} grams, those occurring in at most a fraction $c$ of records, without looking at queries.
+\item \textbf{BEST}~\cite{hore2004best} formalises gram selection as a coverage problem over (query, record) pairs, shows it NP-hard and gives a greedy with constant-factor guarantees. It also discusses parallelisation and workload reduction. An IBM patent~\cite{ibm2009patent} describes the same selector with full recomputation of benefits in each round.
+\item \textbf{LPMS}~\cite{tsang2011lpms} approximates the selection with linear programming.
+\item \textbf{The 2025 evaluation}~\cite{zhang2025eval} compares FREE, BEST and LPMS in one C++ framework on modern workloads. It reports BEST's selection as the bottleneck and uses a cardinality variant of BEST (at most $K$ keys, utility = benefit).
+\item \textbf{REI}~\cite{zhang2025rei} indexes logs with one $k$-bit vector per record over the $k$ bigrams most frequent among query literals. It reports large speedups at about 2\% space overhead on a production workload.
+\item \textbf{Workload-optimised string fingerprints}~\cite{stoian2025fingerprints} solve a related per-row filtering problem with mixed-integer programming.
+\end{itemize}
+
+\paragraph{Full-gram indexes and scans.}
+\begin{itemize}
+\item Trigram indexes need no workload and serve ad hoc queries~\cite{cox2012trigram,pgtrgm,zoekt}.
+\item Sparse n-grams~\cite{github2023blackbird,sparsengrams} index variable-length grams chosen by a hash-based rule, again independent of queries. Coding agents now use them for repeated grep calls~\cite{cursor2026}.
+\item Without an index, grep-like tools such as ripgrep~\cite{ripgrep} extract literals and scan with SIMD.
+\item Multi-pattern engines such as Hyperscan~\cite{wang2019hyperscan} match a whole rule set in one pass.
+\end{itemize}
+
+\paragraph{Submodular selection.} Coverage functions are monotone submodular. Greedy maximisation gives a $(1-1/e)$ guarantee under a cardinality constraint~\cite{nemhauser1978}. The benefit-per-cost greedy, with a best-singleton safeguard, gives a constant factor under a budget~\cite{khuller1999}. Lazy (accelerated) greedy~\cite{minoux1978}, popularised as CELF~\cite{leskovec2007celf}, exploits diminishing returns to avoid re-scoring candidates whose stale benefit cannot win. Greedy index selection in physical database design has long been analysed through submodularity~\cite{choenni1993}. FastBEST applies these established ideas to BEST. Its contributions are making them exact for BEST's specific candidate rule, tie-breaking and utilities, and making them cheap for BEST's state.
+
+% ------------------------------------------------------------------------------------------------------------
+\section{Problem formulation}\label{sec:problem}
+Records $r_1,\dots,r_N$ are byte strings of total length $L$. A training workload consists of regexes $q_1,\dots,q_m$. For each $q$, $\Lit(q)$ is a set of \emph{mandatory literals}: strings that every match of $q$ contains (\cref{sec:literals}).
+
+For a gram $g$:
+\begin{itemize}
+\item $\occ(g)$ is its number of (record, position) occurrences;
+\item $P_g$ is the set of records that contain it;
+\item $Q_g$ is the set of queries with a literal that contains it.
+\end{itemize}
+
+\begin{definition}[BEST candidates]
+Let $T=\lfloor cN\rfloor$ for a threshold $c\in(0,1]$. For every literal $\ell$ and start $i$, the shortest prefix of $\ell[i..]$ with $\occ\le T$ is a \emph{candidate}. $\Cand$ is the set of candidates in byte-wise lexicographic order; a candidate's \emph{index} is its rank. $R_c$ is the set of records containing at least one candidate, and $M=|R_c|$.
+\end{definition}
+
+\begin{definition}[coverage and benefit]
+The universe is $Q\times R_c$. Gram $g$ \emph{covers} the pairs $\Cov(g)=\{(q,r): q\in Q_g,\ r\in R_c\setminus P_g\}$: an index containing $g$ proves that $r$ cannot match $q$. For a key set $S$, let $f(S)=|\bigcup_{g\in S}\Cov(g)|$. The benefit of $g$ is $\Delta(g\mid S)=f(S\cup\{g\})-f(S)$.
+\end{definition}
+
+\begin{definition}[BEST greedy]
+Start with $S=\emptyset$. While $|S|<K$, choose among unselected candidates with $\Delta(g\mid S)>0$ and $\sum_{h\in S}|P_h|+|P_g|\le B$ one that maximises the utility $u$, breaking ties towards the smaller index. Add it to $S$. Stop when no candidate qualifies. The \emph{storage variant} (the original paper) uses $u=\Delta/|P_g|$ with a posting budget $B$. The \emph{cardinality variant} (the 2025 benchmark) uses $u=\Delta$ with a key limit $K$.
+\end{definition}
+
+An index stores $P_g$ for $g\in S$. A query $q$ is answered by intersecting the posting lists of the keys contained in its literals and verifying the survivors with a regex engine. If no key applies, every record is scanned.
+
+% ------------------------------------------------------------------------------------------------------------
+\section{The FastBEST algorithm}\label{sec:algo}
+\Cref{alg:prep,alg:lazy} summarise FastBEST.
+
+\begin{algorithm}[t]
+\caption{Exact preparation (one automaton, two passes over the data)}\label{alg:prep}
+\begin{algorithmic}[1]
+\State $\mathcal{T}\gets$ trie of all suffixes of all literals \Comment{nodes = distinct literal substrings}
+\State add Aho--Corasick failure links; $\mathit{fail}(u\cdot a)=\mathit{child}(\mathit{fail}(u),a)$ \Comment{trie is suffix-closed}
+\ForAll{records $r$, positions $p$} $\mathit{cnt}[\text{state after }r[..p]]\mathrel{+}=1$ \EndFor
+\ForAll{nodes $v$ in reverse BFS order} $\mathit{cnt}[\mathit{fail}(v)]\mathrel{+}=\mathit{cnt}[v]$ \EndFor \Comment{now $\mathit{cnt}[v]=\occ(v)$}
+\State depth-first in byte order: mark the first node with $\mathit{cnt}\le T$ on every root path; do not descend \Comment{$\Cand$}
+\State $\mathit{clink}(v)\gets$ nearest marked node on $v$'s failure chain
+\ForAll{queries $q$} scan $\Lit(q)$, follow $\mathit{clink}$ chains $\Rightarrow Q_g$ \EndFor
+\ForAll{records $r$} scan $r$, follow $\mathit{clink}$ chains $\Rightarrow P_g$, $R_c$ \EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[t]
+\caption{Lazy greedy over the factored state}\label{alg:lazy}
+\begin{algorithmic}[1]
+\State $U_q\gets R_c$ for every query \Comment{records not yet ruled out for $q$}
+\State $\Delta(g)\gets\sum_{q\in Q_g}|U_q\setminus P_g|$ for all $g$; push $(-u(\Delta(g),|P_g|),\,g)$ if $\Delta(g)>0$; $t\gets 0$
+\While{$|S|<K$ and heap not empty}
+  \State pop $(-\bar u, g)$ \Comment{largest utility, then smallest index}
+  \If{$\mathit{used}+|P_g|>B$} \textbf{continue} \Comment{never fits later}\EndIf
+  \If{$g$ was scored before round $t$} re-score $\Delta(g)$; push again if $>0$; \textbf{continue}\EndIf
+  \State $S\gets S\cup\{g\}$; $\mathit{used}\mathrel{+}=|P_g|$; $U_q\gets U_q\cap P_g$ for $q\in Q_g$; $t\gets t+1$
+\EndWhile
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Where the redundant work goes.} The released implementation counts each candidate prefix by rescanning the data per first character and per candidate. It then recomputes, in every round, the benefit of every candidate from adjacency lists over all (query, record) pairs. FastBEST changes this in three places.
+\begin{enumerate}
+\item All substring counts come from one automaton pass whose cost is independent of the number of candidates.
+\item A benefit is a sum over the gram's own queries of $|U_q\setminus P_g|$ (\cref{lem:factor}). Its cost is independent of the queries the gram does not touch.
+\item Lazy evaluation re-scores only the candidates that reach the heap top. On our workloads this cut benefit evaluations by two orders of magnitude (\cref{sec:ablation}).
+\end{enumerate}
+
+\paragraph{States.} The \emph{dense} state stores $U_q$ and $P_g$ as bitsets over $R_c$, so a benefit is a popcount. The \emph{sparse} state stores sorted lists, materialising $U_q$ at its first update. Both compute the same function. Dense needs $M(G+m)/8$ bytes; sparse needs space proportional to the surviving records of the queries touched.
+
+\paragraph{Other candidate families.} The engine accepts any candidate set with its $Q_g$ and $P_g$. In particular it accepts all $n$-grams of the literals over all records, which is REI's candidate family. We use this to compare REI's frequency ranking with exact BEST selection at REI's granularity (\cref{sec:rei}).
+
+% ------------------------------------------------------------------------------------------------------------
+\section{Correctness}\label{sec:proofs}
+\begin{theorem}[preparation]\label{thm:prep}
+\Cref{alg:prep} returns exactly $\Cand$ in index order, together with $Q_g$, $P_g$ and $R_c$.
+\end{theorem}
+\begin{proof}
+The trie contains every suffix of every literal, so its nodes are exactly the distinct substrings of the literals, and it is suffix-closed.
+
+\emph{Counts.} After reading position $p$, the automaton is at the longest suffix of the text read so far that is a node. By suffix-closure, the nodes that end at $p$ are exactly that node's failure chain. Adding one at the state and summing up the failure tree therefore yields $\occ(v)$ for every node.
+
+\emph{Candidates.} An occurrence of $v\cdot a$ contains an occurrence of $v$, so $\occ$ is non-increasing along every root path. Hence the shortest qualifying prefix of $\ell[i..]$ is the first node with count at most $T$ on that path. Every root path is a prefix of a literal suffix, so the marked nodes are exactly $\Cand$, emitted in byte order.
+
+\emph{Membership.} Every candidate occurring in a string ends at some position, lies on the failure chain of the state there, and is reached through the candidate links. Scanning a literal or a record therefore reports every candidate it contains.
+\end{proof}
+\begin{corollary}[postings bound]\label{cor:bound}
+No candidate is a proper prefix of another, so at most one candidate starts at each text position, and $\sum_{g\in\Cand}|P_g|\le\sum_g\occ(g)\le L$.
+\end{corollary}
+
+\begin{lemma}[factorisation]\label{lem:factor}
+Let $U_q(S)=R_c\cap\bigcap\{P_h: h\in S,\ q\in Q_h\}$. Then $\Delta(g\mid S)=\sum_{q\in Q_g}|U_q(S)\setminus P_g|$.
+\end{lemma}
+\begin{proof}
+$(q,r)$ is uncovered by $S$ iff every $h\in S$ with $q\in Q_h$ contains $r$, i.e.\ $r\in U_q(S)$. $g$ newly covers exactly the uncovered pairs with $q\in Q_g$ and $r\notin P_g$.
+\end{proof}
+
+\begin{lemma}[diminishing benefits]\label{lem:dim}
+If $S\subseteq S'$ then $\Delta(g\mid S')\le\Delta(g\mid S)$ for every $g$. Since $|P_g|$ is fixed, both utilities are non-increasing too.
+\end{lemma}
+\begin{proof}
+$U_q(S')\subseteq U_q(S)$ for every $q$; apply \cref{lem:factor}.
+\end{proof}
+
+\begin{theorem}[exactness of the lazy greedy]\label{thm:lazy}
+For every $K$, $B$ and either utility, \cref{alg:lazy} returns the same key sequence as the BEST greedy, ties included. This holds for both the dense and the sparse state.
+\end{theorem}
+\begin{proof}
+Each candidate has at most one live heap entry $(-\bar u_g, g)$. At round $t$ (key set $S_t$) the following hold.
+\begin{enumerate}[label=(\alph*)]
+\item Every unselected candidate with $\Delta(g\mid S_t)>0$ that fits the budget has a live entry. Entries are dropped only for zero benefit or for not fitting. Both persist, because benefits only fall (\cref{lem:dim}) and used space only grows.
+\item $\bar u_g\ge u(\Delta(g\mid S_t))$, with equality for entries scored in round $t$. This follows from \cref{lem:dim}, because entries were scored at some $S_{t'}\subseteq S_t$.
+\end{enumerate}
+Let $(-u,g)$ be the first fresh, fitting entry popped in round $t$. Every other live entry $h$ is ordered after it, so for every eligible $h$ we have $u(\Delta(h\mid S_t))\le\bar u_h\le u$, and equality forces $\bar u_h=u$ and $h>g$. Entries popped earlier in the round were re-scored exactly and obey the same bound. So $g$ maximises the utility and has the smallest index among maximisers, which is the greedy choice. If the greedy has no eligible candidate, every entry is eventually dropped and both procedures stop.
+
+The two states compute $\Delta$ by \cref{lem:factor} and apply the same update $U_q\gets U_q\cap P_g$, so they produce the same sequence.
+\end{proof}
+
+\paragraph{Floating point.} Our implementation computes $u=\Delta/|P_g|$ in 80-bit \texttt{long double}. Benefits are below $2^{64}$, so they are exact in the 64-bit significand. Correctly rounded division is monotone in $\Delta$ for a fixed divisor, so \cref{lem:dim} also holds for computed utilities. A reference that uses the same expression breaks equal computed utilities by index in the same way. Our exactness claims refer to implementations that compare utilities identically.
+
+\paragraph{What exactness does and does not cover.} \Cref{thm:lazy} is relative to the literal sets $\Lit(q)$. Two systems that extract different literals from the same regexes select different keys. Our extractor and the benchmark framework's agree on every query of our code and author workloads, up to redundant literals contained in others (\cref{sec:literals}). The theorem also says nothing about approximation quality beyond BEST's own guarantees; FastBEST changes only the cost of computing BEST.
+
+% ------------------------------------------------------------------------------------------------------------
+\section{Complexity}\label{sec:complexity}
+\paragraph{Notation.}
+\begin{itemize}
+\item $\Lambda$ is the total literal length, $\lambda$ the longest literal and $\sigma$ the alphabet size.
+\item $T_n\le\sum_i\lambda_i(\lambda_i+1)/2$ is the number of trie nodes, and $G=|\Cand|$.
+\item $I=\sum_g|Q_g|$ is the number of query--candidate incidences, and $\mathit{occ}_c\le L$ the number of candidate occurrences in the data.
+\item $E$ is the number of benefit evaluations.
+\end{itemize}
+
+\begin{table}[t]\centering\small
+\caption{Cost of FastBEST's steps (time; working memory). Index size is a separate quantity: $\sum_{g\in S}|P_g|$ postings plus key bytes.}\label{tab:complexity}
+\adjustbox{max width=\linewidth}{\begin{tabular}{lll}\toprule
+Step & Time & Working memory\\\midrule
+Suffix trie, failure links & $O(\sum_i\lambda_i^2)$ inserts, $O(T_n\log\sigma)$ & about 70 bytes/node at peak\\
+Counting pass, failure-tree sums & $O(L\log\sigma + T_n)$ & 8 bytes/node\\
+Candidates, $Q_g$ & $O(T_n+\Lambda\log\sigma+I)$ & $8I$ bytes\\
+Membership ($P_g$, $R_c$) & $O(L\log\sigma+\mathit{occ}_c)$ & $4\,\mathit{occ}_c\le 4L$ bytes\\
+One benefit evaluation & dense $O(|Q_g|\lceil M/64\rceil)$; sparse $O(\sum_{q\in Q_g}|U_q|+|P_g|)$ & dense $M(G+m)/8$ bytes\\
+Lazy greedy & $E$ evaluations $+\,O(E\log G)$ & $O(G)$\\\midrule
+Reference (per run, as stated in~\cite{zhang2025eval}) & $O(|I_{\mathrm{keys}}|\cdot|G'|\cdot|Q'|\cdot|D|)$ & ---\\\bottomrule
+\end{tabular}}
+\end{table}
+
+\Cref{tab:complexity} lists the costs.
+\begin{itemize}
+\item \textbf{Laziness.} Lazy evaluation never does more evaluations than eager: $E\le G+K\cdot G$. The bound is attained by adversarial instances in which every remaining benefit falls in every round. On the workloads measured in \cref{sec:ablation}, $E/G$ ranged from 1.0 to 7.7.
+\item \textbf{The super-linear term.} The only super-linear term is the trie, which is quadratic in literal length. It is inherited from BEST's candidate definition. Our implementation refuses inputs whose bound exceeds a limit (50 million nodes by default) unless literals are truncated. Truncation is sound for search but no longer identical to BEST, and the build report says so.
+\item \textbf{Index size versus working memory.} The stored index is a fraction of the working memory. Building also holds the data, the trie, all candidates' posting lists and the selection state. We report these separately (\cref{sec:memory}).
+\end{itemize}
+
+% ------------------------------------------------------------------------------------------------------------
+\section{Sound literal extraction}\label{sec:literals}
+An index can only discard a record that lacks a string every match must contain. FastBEST walks RE2's parse tree~\cite{re2}, the same tree RE2 matches with. For each node it computes whether the node matches exactly one string $s(n)$, and a set $\mathrm{req}(n)$ of strings contained in every match:
+\begin{itemize}
+\item literals and single-rune classes are exact;
+\item zero-width assertions and empty groups are exactly the empty string;
+\item a concatenation joins runs of exact children into one literal and collects the other children's requirements;
+\item $x^{+}$ and $x\{m,n\}$ with $m\ge1$ require what $x$ requires;
+\item alternation, optional and starred parts, wildcards, multi-rune classes and case-folded letters contribute nothing.
+\end{itemize}
+
+\begin{theorem}[soundness]\label{thm:sound}
+For every node $n$ and every string $w$ matched by $n$: if $n$ is exact then $w=s(n)$, and every $x\in\mathrm{req}(n)$ is a substring of $w$. Hence a record matching $q$ contains every extracted literal, and search returns exactly the records a full scan returns.
+\end{theorem}
+\begin{proof}[Proof sketch]
+By structural induction.
+\begin{itemize}
+\item A concatenation matches $w_1\cdots w_k$, and a run of exact children matches a contiguous piece of it.
+\item $x^{+}$ matches $u_1\cdots u_j$ with $j\ge1$, so $u_1$ (hence $w$) contains $\mathrm{req}(x)$.
+\item Operators that contribute nothing are trivially sound.
+\end{itemize}
+Every required key is a substring of a required literal, so a matching record is in every required key's posting list. Regex verification removes non-matches.
+\end{proof}
+
+The benchmark framework's extractor~\cite{zhang2025eval} skips an unescaped `\texttt{.}' and escaped classes such as \texttt{\textbackslash d} without ending the current literal. \texttt{a.b} therefore yields the literal \texttt{ab}, which a matching record need not contain.
+\begin{itemize}
+\item \textbf{Random regexes.} We generated 1{,}500 random regexes over a small alphabet and checked every text of length at most 6 over that alphabet. The framework's literals were violated by a matching text for 171 regexes, and ours for none. Ours also found literals for 768 regexes against the framework's 531.
+\item \textbf{Our workloads.} The two extractors agree, up to redundant literals contained in others, on every query of the CPython, ACL, Robust and Linux workloads. On LogHub rules the framework finds no literal for 32 rules that contain escaped parentheses or \texttt{+}; on Enron it finds none for 44 regexes against our 37.
+\end{itemize}
+The round-by-round verification described in \cref{sec:method} found no unsound extraction on any workload used in our experiments, so earlier results are unaffected.
+
+% ------------------------------------------------------------------------------------------------------------
+\section{Implementation}\label{sec:impl}
+FastBEST is a header-only C++17 library of about 670 lines, plus a command-line tool, a benchmark driver and a test suite. It depends only on RE2. It offers:
+\begin{itemize}
+\item both utilities, key-count and posting-budget constraints, and dense and sparse states (\texttt{auto} picks dense when it needs at most 1\,GiB);
+\item BEST's variable-length candidates or fixed $n$-grams;
+\item inverted lists or per-record bit vectors;
+\item a versioned binary index format with delta-varint postings.
+\end{itemize}
+
+Unsupported or risky inputs are handled explicitly:
+\begin{itemize}
+\item invalid training regexes are skipped with a warning, and invalid query regexes are errors;
+\item regexes without a usable literal are answered by a full scan;
+\item an index whose record count or 64-bit data fingerprint does not match the data is refused, as are corrupt or truncated index files;
+\item inputs whose suffix trie could exceed a node limit are refused;
+\item records may contain any byte except newline.
+\end{itemize}
+
+\paragraph{Tests.} The test suite (about 10\,s) checks the following.
+\begin{itemize}
+\item Preparation and selection on 400 random instances, against an independent naive implementation written from the definitions. It shares no data structures with the library and uses explicit coverage matrices and full recomputation. In total 4{,}400 selection orders are compared, over both states, eager and lazy, both utilities, BEST and bigram candidates.
+\item Literal soundness on 1{,}500 random regexes against every text of length at most 6 over a six-letter alphabet: 33 million matching (regex, text) pairs.
+\item 9{,}600 end-to-end searches against full scans, in 48 configurations.
+\item Malformed inputs.
+\end{itemize}
+All 5.9 million checks pass.
+
+The paper's experiments in \cref{sec:eval} up to the REI comparison used a research harness linked into the benchmark framework of~\cite{zhang2025eval}, with that framework's literal extractor (which agrees with ours on those workloads, \cref{sec:literals}). The scale experiment uses the standalone implementation. The two codebases select the same keys in the same order on CPython and ACL, under both the cardinality ($K=1000$: 894 and 942 keys) and the budget variant ($B=2N$: 637 and 322 keys).
+
+% ------------------------------------------------------------------------------------------------------------
+\section{Experimental methodology}\label{sec:method}
+\paragraph{Hardware and software.} All experiments ran on one cloud virtual machine configuration:
+\begin{itemize}
+\item Intel Xeon, 2 vCPUs, 8\,GB RAM, Linux 6.18 (the processor reported 2.30\,GHz in earlier sessions and 2.10\,GHz during the repeated runs: the physical host may change between sessions, so comparisons across sections are less reliable than comparisons within a table);
+\item g++ 13.3.0 with \texttt{-O3 -march=native -DNDEBUG}, RE2 2023-03-01, ripgrep 14.1.0;
+\item the benchmark framework of~\cite{zhang2025eval} at commit 074be4b and REI at commit 38a22d0.
+\end{itemize}
+One benchmark process ran at a time, from resumable drivers. The machine was shared with nothing else we controlled, but CPU frequency and co-tenancy were not under our control (see \cref{sec:variance}).
+
+\paragraph{Workloads.} None of the original DBLP, PROSITE, raw Enron or Common Crawl datasets of~\cite{zhang2025eval} could be downloaded in our environment. The hosts dblp.org, aminer.cn, cs.cmu.edu, expasy.org (and a mirror), ebi.ac.uk, zenodo.org, Hugging Face and commoncrawl.org were all unreachable. We used independently sourced substitutes and label them as such.
+\begin{itemize}
+\item \textbf{CPython}: 200{,}000 source lines. Training: 2{,}000 queries \texttt{tokA(.+)tokB} built from token pairs on one line. Evaluation sets: held-out queries of the same family, queries with no token seen in training, and other families.
+\item \textbf{ACL authors} (substitute for DBLP): 135{,}644 author lists from the ACL Anthology, with the benchmark's DBLP query template \texttt{([\^{},]+) Lastname}.
+\item \textbf{Enron-Spam}~\cite{metsis2006enron} (substitute for the raw Enron corpus): 33{,}665 messages with the benchmark's 103 Enron regexes, in random halves.
+\item \textbf{LogHub}~\cite{zhu2023loghub,jiang2024loghub2}: the public 2{,}000-line samples of 14 systems (28{,}000 lines) with 1{,}139 alert rules made from the corrected event templates. Each \texttt{<*>} becomes \texttt{(.*)}.
+\item \textbf{Robust}: a re-implementation of the unseen-query test of~\cite{zhang2025eval} (Appendix B), from its description.
+\item \textbf{Linux}: non-empty lines of the Linux kernel source tree (commit d06ce6f), as prefixes of 128\,MiB, 256\,MiB, 512\,MiB and 1\,GiB (20.9 million lines). Queries are built as for CPython from the first 128\,MiB.
+\end{itemize}
+``Known'' queries means the index is trained on exactly the rule set it serves. This is REI's intended use and the saved-search setting.
+
+\paragraph{Metrics and verification.}
+\begin{itemize}
+\item \textbf{Precision} is total matching records over total candidate records.
+\item \textbf{Search time} covers literal extraction, lookup, intersection and RE2 verification of every query.
+\item \textbf{Index size} is reported as a compact estimate (4 bytes per posting plus key bytes), as serialized sizes and as retained heap (\cref{sec:memory}).
+\item \textbf{Verification.} Every indexed run compares each query's result set with brute-force results: RE2 on every record, or ripgrep on the Linux corpus, cross-checked against RE2 on 200 queries per scale. Across all rounds, over 1.1 million query evaluations produced no false negative and no spurious result.
+\end{itemize}
+
+% ------------------------------------------------------------------------------------------------------------
+\section{Results}\label{sec:eval}
+\subsection{Exactness and speed against the released BEST}\label{sec:ablation}
+\Cref{tab:identity,tab:robust} compare FastBEST with the released single-threaded BEST of~\cite{zhang2025eval} on configurations where the latter finishes.
+\begin{itemize}
+\item \textbf{Same output.} The keys and their order are identical in every case, for both states and for eager and lazy selection.
+\item \textbf{1{,}000 randomised instances.} The candidate sets equal the released implementation's in all instances. Selection orders are identical in all 12 cardinality configurations, in the budget variant and with the Khuller best-singleton step. (The released \emph{parallel} BEST does not reproduce the single-threaded greedy in 143 of the 1{,}000 instances; we compare against the single-threaded one.)
+\item \textbf{Where the released code does not finish.} On CPython with 200{,}000 records, 2{,}000 queries and $K=1000$, the released BEST did not finish within 1{,}200\,s with one or two threads. FastBEST finished in 0.83\,s. We do not extrapolate a speed-up from such runs.
+\end{itemize}
+
+\begin{table}[t]\centering\small
+\caption{FastBEST against the released single-threaded BEST of~\cite{zhang2025eval} on CPython lines with 200 queries (selection only, one run each).}\label{tab:identity}
+\adjustbox{max width=\linewidth}{\input{tables/identity}}
+\end{table}
+
+\begin{table}[t]\centering\small
+\caption{The robustness test of~\cite{zhang2025eval} (5{,}000 strings, 500 training queries, $c=0.2$): total build time. At $K=300$ only 256 candidates have positive benefit. Variance over repeated runs is in \cref{tab:variance}.}\label{tab:robust}
+\adjustbox{max width=\linewidth}{\input{tables/robust}}
+\end{table}
+
+\Cref{tab:ablation} separates the two sources of speed-up, from the round-1 ablation.
+\begin{itemize}
+\item \textbf{Preparation.} It drops from 211\,s to 0.43\,s on CPython (about 490 times), because counting no longer rescans the data per candidate prefix.
+\item \textbf{Selection.} In the four runs of the table, lazy evaluation cuts benefit evaluations by 127 to 262 times in the cardinality runs and by 42 to 193 times in the budget runs. The dense state makes each evaluation a popcount.
+\item \textbf{Small budgets.} Under a small budget the sparse state wins, because the dense bitsets cost more to build than the few evaluations they save.
+\end{itemize}
+
+\begin{table}[t]\centering\small\setlength{\tabcolsep}{3.5pt}
+\caption{Ablation. ``Released'' preparation is the benchmark framework's candidate generation and counting; the selection loops are all exact and select identical keys.}\label{tab:ablation}
+\adjustbox{max width=\linewidth}{\input{tables/ablation}}
+\end{table}
+
+\subsection{Benefit-based versus frequency-based selection at REI's granularity}\label{sec:rei}
+REI keeps one $k$-bit vector per record over the $k$ bigrams contained in the most query literals~\cite{zhang2025rei}. We kept REI's layout and storage and changed only the selection rule, to the exact BEST greedy over the same bigram candidates. To validate our reimplementation, we compiled REI's own selection, index and filter code unmodified (with minimal stand-ins for two Boost headers) and ran it on shared workloads (\cref{tab:reival}).
+\begin{itemize}
+\item \textbf{Mechanism.} Fed REI's literals and REI's per-literal counts, our code path reproduces REI's keys, candidate sets and match counts exactly.
+\item \textbf{Our reimplementation as run in round~3.} It uses sound literals and one count per query, and shares 94--100\% of REI's keys. Its precision differs from REI's by $-0.002$ to $+0.025$.
+\item \textbf{A limitation of REI's prototype.} Its literal splitter aborts on regexes without an unescaped group; we therefore validated on the 878 of 1{,}139 LogHub rules it accepts.
+\end{itemize}
+
+\begin{table}[t]\centering\small
+\caption{Validation of our REI reimplementation against REI's source. LogHub uses the 878 rules REI's splitter accepts.}\label{tab:reival}
+\adjustbox{max width=\linewidth}{\input{tables/rei_validation}}
+\end{table}
+
+\Cref{tab:rei} and \cref{fig:rei} show the result.
+\begin{itemize}
+\item \textbf{Known queries.} With the same 128 bits per record, exact selection raises precision on CPython from 0.070 to 0.465 and on ACL from 0.349 to 0.506. The gain shrinks as $k$ grows and vanishes once both rules index almost every useful bigram.
+\item \textbf{Held-out queries.} The gain is smaller. At $k=512$ on CPython, frequency ranking is better (0.595 against 0.502): the exact greedy fits the training set more tightly.
+\item \textbf{Unseen literals.} Neither rule helps much.
+\item \textbf{Cost.} The exact selection took at most 0.57\,s in any of the 203 runs.
+\end{itemize}
+
+\begin{table}[t]\centering\small
+\caption{Filtering precision with REI's layout ($k$ bits per record), REI's frequency rule / exact BEST greedy over the same bigram candidates. Bold: greedy better.}\label{tab:rei}
+\adjustbox{max width=\linewidth}{\input{tables/rei}}
+\end{table}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figures/rei_precision.png}
+\caption{Precision against index size at REI's granularity. Lines: $k$-bit vectors with bigrams chosen by frequency (REI), by first-round benefit, or by the exact BEST greedy ($k=64$--$512$). Dashed: FastBEST's variable-length keys in inverted lists at equal bytes. Diamond: full trigram index. LogHub precision is dominated by a few broad rules, hence the small values.}\label{fig:rei}
+\end{figure}
+
+\subsection{Generalisation and full-gram indexes}\label{sec:general}
+Query-aware selection generalises poorly (\cref{tab:general}).
+\begin{itemize}
+\item On held-out queries of the training family, FastBEST's 12\,MiB index reaches 0.602 on CPython. A trigram index of 28\,MiB reaches 0.939.
+\item On queries whose literals never occurred in training, FastBEST falls to 0.019 (0.097 with the storage-budget utility), against 0.294 for trigram.
+\item Pseudo-queries sampled from the data, added to training, made every case worse, including unseen literals (0.097 to 0.003 at a 3-million-posting budget). We report this as a negative result.
+\end{itemize}
+Below about 12\,MiB FastBEST dominates FREE at every size we measured. It cannot buy more precision with more space, because only grams of training literals are candidates.
+
+\begin{table}[t]\centering\small
+\caption{Precision on CPython and ACL (round 2): FastBEST ($c=0.1$, key-count variant), FREE ($n=4$, $c=0.1$), all trigrams, sparse n-grams up to length 8. Trained on CPython or ACL queries of one family.}\label{tab:general}
+\adjustbox{max width=\linewidth}{\input{tables/generalisation}}
+\end{table}
+
+\subsection{Applications and amortised cost}\label{sec:apps}
+Whether an index is worth building depends on how queries arrive, so we separate two scenarios.
+
+\paragraph{Scenario A: a known rule set applied in bulk to each new batch of data.} Examples are alerting and subscriptions. A baseline that earlier comparisons omitted wins here: one Aho--Corasick pass over the batch finds, for all rules at once, the records containing all of each rule's literals (\cref{tab:batches}).
+\begin{itemize}
+\item \textbf{Bulk evaluation.} Over eight CPython batches with 2{,}000 rules, the one-pass scan costs 0.46\,s. Building and querying any index costs 1.3--2.0\,s, and RE2 on every record 27\,s.
+\item \textbf{Re-running a rule set on the same data.} An index overtakes the one-pass scan only after several passes, or never. Its per-query lookups and intersections cost more than the shared automaton pass.
+\end{itemize}
+Multi-pattern engines such as Hyperscan~\cite{wang2019hyperscan} would strengthen this conclusion. We could not install Hyperscan in our environment, so our one-pass scan stands in for the class.
+
+\begin{table}[t]\centering\small
+\caption{Scenario A: total time (s) for 8 consecutive batches, every rule run once per batch. Index columns include building an index per batch.}\label{tab:batches}
+\adjustbox{max width=\linewidth}{\input{tables/batches}}
+\end{table}
+
+\paragraph{Scenario B: queries arrive one at a time against stable data.} Examples are saved searches re-run on demand and dashboards. Queries cannot be batched, so the comparison is per-query latency against a grep-like literal scan (\cref{tab:scenariob}).
+\begin{itemize}
+\item \textbf{Payback.} Every index pays back its build within about 100--860 queries. Trigram and FastBEST cut median latency by 13 to 60 times; bit vectors by 3.6 to 14 times, because every query checks every record's vector.
+\item \textbf{FastBEST's strength.} Its advantage over trigram is space, not speed. On LogHub rules it matches trigram's precision (0.035) and latency with 1.1\,MiB instead of 12.8\,MiB, against 3.7\,MiB of data. Exact-greedy bit vectors do so with 0.43\,MiB.
+\item \textbf{FastBEST's weakness.} On ACL names its precision is low (0.214), and its p95 latency is 14\,ms, because names whose literals have no selected key fall back to scanning.
+\item \textbf{Ad hoc queries.} For ad hoc queries a trigram index or ripgrep remains the right tool; a ripgrep comparison is in \cref{sec:scale}.
+\end{itemize}
+
+\begin{table}[t]\centering\small
+\caption{Scenario B: queries arriving one at a time (known rule sets). Literal scan = per-query \texttt{find} for every mandatory literal, then RE2. Payback = build time divided by the per-query saving over the literal scan.}\label{tab:scenariob}
+\adjustbox{max width=\linewidth}{\input{tables/scenario_b}}
+\end{table}
+
+\subsection{Memory: estimates, heap and serialized size}\label{sec:memory}
+\Cref{tab:memory} separates four quantities that earlier work, and our own earlier rounds, reported as one. The ranges below are over the CPython, ACL, LogHub and Enron indexes. Small per-batch indexes have proportionally more per-key overhead: up to 4.6 times heap and 9\% serialized overhead.
+\begin{itemize}
+\item \textbf{The compact estimate is a serialized size, not a memory size.} It is within about 2\% of a raw serialized file, and delta-varint postings are 3--4 times smaller still.
+\item \textbf{The benchmark framework's in-memory indexes are larger.} They occupy 2--3.3 times the estimate (8-byte record ids, a sparse hash table, a second key set).
+\item \textbf{Build memory is FastBEST's weak point.} Building needs 5--55 times the final index: 116\,MiB for a 12\,MiB index on CPython. On LogHub the cause is the quadratic trie of long template literals.
+\end{itemize}
+
+\begin{table}[t]\centering\small
+\caption{Index size four ways (MiB) and build peak above the loaded data (MiB, resident set size). Known queries.}\label{tab:memory}
+\adjustbox{max width=\linewidth}{\input{tables/memory}}
+\end{table}
+
+\subsection{Scale: 128\,MiB to 1\,GiB}\label{sec:scale}
+\Cref{tab:scale} and \cref{fig:scale} scale the code-search workload to Linux-kernel source lines, from 3.8 to 20.9 million records, with the standalone implementation. FastBEST's budget of four postings per record (16 bytes per record) equals the storage of REI's 128-bit vectors.
+\begin{itemize}
+\item \textbf{Equal storage.} At every scale FastBEST is 3 to 46 times more precise than either bit-vector variant (0.352 against 0.058 and 0.008 at 1\,GiB). It answers 10 to 26 times faster than them.
+\item \textbf{Against the full trigram index.} Trigram is more precise (0.555 against 0.352 at 1\,GiB) and about twice as fast per query (2.8 against 5.2\,ms). It is also 8.9 times larger (2{,}834 against 318\,MiB, 2.8 times the data) and builds 8.5 times faster (13\,s against 112\,s).
+\item \textbf{Where FastBEST's build time goes.} At 1\,GiB, 38\,s is the preparation pass and 72\,s the selection in the sparse state. The dense state would need too much memory there.
+\item \textbf{Same budget as trigram.} With a larger key budget (2{,}000 keys), FastBEST reaches 0.731 at 128\,MiB and 0.703 at 256\,MiB, with half of trigram's index. It then takes 61 and 116\,s to build.
+\item \textbf{Build memory.} At 1\,GiB both indexes needed about 3\,GB of build memory above the 1.2\,GB of loaded data. For FastBEST this is about nine times its index.
+\item \textbf{Against scans.} Without an index, ripgrep took 254\,ms per query at 1\,GiB (including process start-up of about 8\,ms), the literal scan 458\,ms and RE2 on every record 1{,}605\,ms. FastBEST's 5.2\,ms per query is 49 times faster than ripgrep and pays back its build after about 450 queries.
+\item \textbf{Scenario A at scale.} Answering the whole known rule set in one pass took 22\,s at 1\,GiB. Building and querying the trigram index took 19\,s, and FastBEST 122\,s.
+\item \textbf{Held-out queries.} At 128 and 256\,MiB they behave as on CPython. FastBEST falls to 0.014 and 0.011, against 0.843 and 0.824 for trigram.
+\end{itemize}
+Selecting the bit vectors' bigrams on a one-million-record sample (needed above 128\,MiB, where the exact dense state would not fit) gave the same keys as exact selection at 128\,MiB.
+
+\begin{table}[t]\centering\small
+\caption{Linux-kernel source lines, known queries (2{,}000 \texttt{tokA(.+)tokB} rules), standalone implementation, one run per cell. $^a$Mean over the first 200 queries. $^b$Selection on a uniform sample of one million records; at 128\,MiB the exact greedy over all records selects the same keys. Truth for every cell: ripgrep, identical to RE2 on 200 queries per scale; no false negatives or spurious results.}\label{tab:scale}
+\adjustbox{max width=\linewidth}{\input{tables/scale}}
+\end{table}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figures/scale.png}
+\caption{Scale experiment, known queries. FastBEST and both bit-vector variants have the same size by construction (16 bytes per record), so their lines coincide in (b). Time per query for the one-pass scan is its total for all 2{,}000 rules divided by 2{,}000; ripgrep includes process start-up. Precision is in \cref{tab:scale}.}\label{fig:scale}
+\end{figure}
+
+\subsection{Repeatability}\label{sec:variance}
+We repeated the main CPython and Robust measurements in fresh processes, one at a time, on an otherwise idle machine (\cref{tab:variance}): 138 runs in all. Part A uses the research harness of the earlier sections, part B the released BEST and FastBEST on the Robust test, and part C the standalone implementation.
+\begin{itemize}
+\item \textbf{Deterministic outputs.} Selected keys, precision and result sets were identical in every repetition, and no run had a false negative. Only times vary.
+\item \textbf{Time noise.} Searches that take 0.2\,s or more vary with a coefficient of variation of 2--15\%, builds by 1--11\%. Searches under 0.1\,s (part B) vary by up to 30\%.
+\item \textbf{Speed-up over the released BEST.} Over all pairs of repeated runs it is 1{,}900--2{,}300 at $K=20$ (mean 2{,}000) and 18{,}000--24{,}000 at $K=100$ (mean 21{,}000). The single runs of \cref{tab:robust} (1{,}505 and 24{,}234) fall just outside and at the edge of these ranges, so the speed-ups are reliable in order of magnitude but not to more than one significant figure.
+\item \textbf{Orderings that survive the noise.} A literal scan is 11 to 17 times slower than FastBEST in every pair of runs, and the framework's trigram index builds more slowly than FastBEST (mean ratio 1.45). On the training queries a one-pass multi-pattern scan answers the whole set faster than FastBEST's search alone in every pair of runs (1.25--1.7 times); on the random-eval queries the two overlap.
+\end{itemize}
+Absolute times come from one shared virtual machine; other hardware will give other times, and the ratios above are the quantities we expect to carry over.
+
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Repeated runs in fresh processes (A: research harness, CPython 200k; B: Robust test; C: standalone implementation, CPython 200k). Search is the median of three in-process repetitions per run.}\label{tab:variance}
+\adjustbox{max width=\linewidth}{\input{tables/variance}}
+\end{table}
+
+% ------------------------------------------------------------------------------------------------------------
+\section{Discussion}\label{sec:discussion}
+\paragraph{What is new and what is not.}
+\begin{itemize}
+\item \textbf{Established, from prior work.}
+  \begin{itemize}
+  \item BEST's objective, candidate rule, greedy and guarantees~\cite{hore2004best}.
+  \item Lazy evaluation for submodular maximisation~\cite{minoux1978,leskovec2007celf}.
+  \item Aho--Corasick automata and counting by failure-tree sums~\cite{aho1975}.
+  \item The postings bound for prefix-free gram sets, as in FREE~\cite{cho2002free}.
+  \item Bit-vector gram indexes: REI~\cite{zhang2025rei}; the BEST patent~\cite{ibm2009patent} also describes one.
+  \end{itemize}
+\item \textbf{Potentially original}, as far as our searches of the literature, the BEST paper and patent, the two 2025 papers and their code show:
+  \begin{itemize}
+  \item the factored coverage state for BEST;
+  \item the single-automaton computation of BEST's exact candidate set over a suffix-closed trie;
+  \item the combination with lazy evaluation into a selector proved identical to the reference, ties included;
+  \item the measurements that this enables.
+  \end{itemize}
+  We did not search the ACM Digital Library's full text, theses or industrial systems, and claim originality only to our knowledge.
+\item \textbf{Engineering.} The lazy heap, bit kernels, galloping intersection, compact trie, index format, sound extractor, harness and tests.
+\end{itemize}
+
+\paragraph{When to use FastBEST.} Use it when queries recur, arrive one at a time and the index must be small. Examples are saved searches over retained logs, subscriptions answered on demand, and recurring code searches under a memory budget. Do not use it for:
+\begin{itemize}
+\item ad hoc search, where a trigram or sparse n-gram index serves new literals far better;
+\item bulk evaluation of a known rule set, where one multi-pattern scan is cheaper than any index;
+\item regex sets with few usable literals (Enron), where no gram index helps.
+\end{itemize}
+With FastBEST's engine, exact benefit-based selection can also be dropped into other layouts. With REI's bit vectors it improved REI's own design on known workloads.
+
+\paragraph{Limitations.}
+\begin{itemize}
+\item \textbf{Datasets.} The original DBLP, PROSITE, raw Enron and Common Crawl data were unreachable; we used substitutes, and PROSITE has none. The LogHub data are the public 2{,}000-line samples, and our rules are derived from templates rather than taken from a production alerting system. REI's production workload is private.
+\item \textbf{Scale.} We stopped at 1\,GiB because the machine has 8\,GB of memory. The full 1.5\,GiB corpus did not leave room for the trigram baseline and the exact greedy's state. Production log indexes are far larger.
+\item \textbf{Competitors.} Hyperscan could not be installed, so our one-pass scan stands in for multi-pattern engines. Sparse n-grams and FREE were measured only up to 200{,}000 records, in the research harness. The trigram baseline at scale is our compact implementation, not a production engine.
+\item \textbf{Environment.} One shared two-core virtual machine. Repeated runs (\cref{tab:variance}) bound the noise for the main comparisons, but absolute times on dedicated hardware will differ.
+\item \textbf{Memory.} Exact selection over very many records with frequent candidates (bigrams over tens of millions of lines) needs more state than fits in memory. Selecting on a sample then gives up exactness, which we label wherever we do it.
+\item \textbf{Literal sets.} Exactness is relative to the extracted literal sets, and different extractors yield different (still sound) selections.
+\end{itemize}
+
+% ------------------------------------------------------------------------------------------------------------
+\section{Conclusion}
+FastBEST computes BEST's greedy n-gram selection exactly, with the same keys and the same tie-breaking. It is 1{,}400 to 51{,}000 times faster than the released implementation on the configurations where both finish. The speed comes from established ideas fitted carefully to BEST: one automaton pass, a factored coverage state and lazy evaluation.
+
+With that cost removed, the evidence is mixed in a way that matters for practice.
+\begin{itemize}
+\item Exact benefit-based selection beats frequency-based selection at REI's granularity on known workloads.
+\item It gives the smallest indexes we measured at a given precision for recurring queries.
+\item It does not generalise to new literals.
+\item It is not needed when a rule set can be evaluated in one pass.
+\item It builds about 8.5 times more slowly than a compact trigram index at 1\,GiB, while its index is about nine times smaller.
+\end{itemize}
+We release the implementation, tests, workloads and raw results so that these boundaries can be checked and moved.
+
+\section*{Reproducibility statement}
+The release contains the following.
+\begin{itemize}
+\item The standalone implementation: library, command-line tool, benchmark driver and an automated test suite of 5.9 million checks.
+\item The research harness and drivers for every experiment, with their raw output (one CSV row per run, including per-run verification counts).
+\item The deterministic workload generators and the generated query files.
+\item The scripts that produce every table of this paper from the raw files.
+\end{itemize}
+The external sources are public: CPython, the ACL Anthology, Enron-Spam, LogHub-2.0 and the Linux kernel at the stated commits. Code from the benchmark framework and REI is not redistributed, because neither repository carries a licence. The harness that links the framework is provided as a patch, with instructions to obtain the framework at the stated commit.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+\end{document}

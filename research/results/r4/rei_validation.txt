@@ -1,0 +1,12 @@
+data=records.txt K=64 rei_keys=64 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.0259 round3_keys_shared_with_rei=63 round3_precision=0.0260
+data=records.txt K=64 rei_keys=64 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.0309 round3_keys_shared_with_rei=63 round3_precision=0.0309
+data=gen/acl/data.txt K=64 rei_keys=64 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.1781 round3_keys_shared_with_rei=64 round3_precision=0.1781
+data=records.txt K=128 rei_keys=128 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.0699 round3_keys_shared_with_rei=125 round3_precision=0.0703
+data=records.txt K=128 rei_keys=128 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.0922 round3_keys_shared_with_rei=125 round3_precision=0.0906
+data=gen/acl/data.txt K=128 rei_keys=128 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.3492 round3_keys_shared_with_rei=128 round3_precision=0.3492
+data=records.txt K=256 rei_keys=256 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.3218 round3_keys_shared_with_rei=252 round3_precision=0.3252
+data=records.txt K=256 rei_keys=256 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.3011 round3_keys_shared_with_rei=252 round3_precision=0.3012
+data=gen/acl/data.txt K=256 rei_keys=256 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.6222 round3_keys_shared_with_rei=255 round3_precision=0.6275
+data=gen/loghub/data.txt K=64 rei_keys=64 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.0618 round3_keys_shared_with_rei=60 round3_precision=0.0666
+data=gen/loghub/data.txt K=128 rei_keys=128 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.1043 round3_keys_shared_with_rei=121 round3_precision=0.1083
+data=gen/loghub/data.txt K=256 rei_keys=256 replica_keys_identical=1 candidate_sets_differing=0 match_counts_differing=0 rei_false_negatives=0 rei_precision=0.1651 round3_keys_shared_with_rei=244 round3_precision=0.1903

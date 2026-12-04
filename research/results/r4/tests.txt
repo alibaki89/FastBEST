@@ -1,0 +1,12 @@
+./bin/test_fastbest
+exactness: 400 instances, 4400 selection orders compared with the reference
+literals: 1500 valid random regexes (768 with literals), 33331029 matching (regex, text) pairs checked, 15 fixed cases
+end-to-end: 48 configurations, 9600 queries compared with a full scan
+inputs: unsupported and malformed inputs handled
+PASSED: 5912257 checks, 0 failures
+./tests/cli_test.sh
+cli: all checks passed
+
+real	0m7.815s
+user	0m7.775s
+sys	0m0.005s

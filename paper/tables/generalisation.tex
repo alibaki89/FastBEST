@@ -1,0 +1,11 @@
+\begin{tabular}{llrrrr}\toprule
+Workload & Evaluation set & FastBEST & FREE & Trigram & Sparse n-grams\\\midrule
+CPython & held-out & 0.602 & 0.777 & 0.939 & 0.940\\
+CPython & unseen literals & 0.019 & 0.137 & 0.294 & 0.297\\
+CPython & other family & 0.238 & 0.265 & 0.574 & 0.576\\
+ACL & held-out & 0.211 & 0.375 & 0.921 & 0.931\\
+ACL & unseen names & 0.088 & 0.366 & 0.378 & 0.382\\
+\midrule
+\multicolumn{2}{l}{Index size, CPython (MiB)} & 12.0 & 26.1 & 28.2 & 50.4\\
+\multicolumn{2}{l}{Index size, ACL (MiB)} & 9.9 & 25.0 & 25.3 & 45.9\\
+\bottomrule\end{tabular}

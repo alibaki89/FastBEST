@@ -1,0 +1,17 @@
+\begin{tabular}{llrcccrcc}\toprule
+Data & Queries & $k$ & \multicolumn{3}{c}{Replica vs.\ REI source} & & \multicolumn{2}{c}{Precision}\\
+\cmidrule(lr){4-6}\cmidrule(lr){8-9}
+ & & & same keys & cand.\ sets differ & counts differ & keys shared & REI & round 3\\\midrule
+CPython & known & 64 & yes & 0 & 0 & 63/64 & 0.026 & 0.026\\
+CPython & held-out & 64 & yes & 0 & 0 & 63/64 & 0.031 & 0.031\\
+ACL & known & 64 & yes & 0 & 0 & 64/64 & 0.178 & 0.178\\
+CPython & known & 128 & yes & 0 & 0 & 125/128 & 0.070 & 0.070\\
+CPython & held-out & 128 & yes & 0 & 0 & 125/128 & 0.092 & 0.091\\
+ACL & known & 128 & yes & 0 & 0 & 128/128 & 0.349 & 0.349\\
+CPython & known & 256 & yes & 0 & 0 & 252/256 & 0.322 & 0.325\\
+CPython & held-out & 256 & yes & 0 & 0 & 252/256 & 0.301 & 0.301\\
+ACL & known & 256 & yes & 0 & 0 & 255/256 & 0.622 & 0.627\\
+LogHub & known & 64 & yes & 0 & 0 & 60/64 & 0.062 & 0.067\\
+LogHub & known & 128 & yes & 0 & 0 & 121/128 & 0.104 & 0.108\\
+LogHub & known & 256 & yes & 0 & 0 & 244/256 & 0.165 & 0.190\\
+\bottomrule\end{tabular}

@@ -1,0 +1,9 @@
+\begin{tabular}{lrrrrrrrrrr}\toprule
+ & & & \multicolumn{2}{c}{Preparation (s)} & \multicolumn{4}{c}{Selection loop (s)} & \multicolumn{2}{c}{Benefit evaluations}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-9}\cmidrule(lr){10-11}
+Workload & $G$ & keys & released & FastBEST & eager sp. & eager dense & lazy sp. & lazy dense & eager & lazy\\\midrule
+CPython 200k$\times$2000, $K$=1000 & 1,884 & 900 & 211 & 0.43 & 58.3 & 9.15 & 2.84 & 0.28 & 1,292,034 & 10,147\\
+CPython 200k$\times$2000, $B$=400,000 & 1,884 & 627 & 210 & 0.43 & 45.8 & 15.8 & 0.34 & 0.15 & 986,274 & 5,112\\
+Synthetic 50k$\times$5000, $K$=5000 & 4,094 & 3662 & 306 & 0.72 & 274 & 19.2 & 1.42 & 0.14 & 8,289,369 & 31,630\\
+Synthetic 50k$\times$5000, $B$=100,000 & 4,094 & 42 & 292 & 0.78 & 1.55 & 0.56 & 0.004 & 0.051 & 175,139 & 4,173\\
+\bottomrule\end{tabular}

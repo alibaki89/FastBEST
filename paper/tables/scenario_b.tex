@@ -1,0 +1,17 @@
+\begin{tabular}{llrrrr}\toprule
+Workload & Method & Index (MiB) & Precision & p50 / p95 latency (ms) & Build pays back after\\\midrule
+CPython, known & literal scan & -- & 0.867 & 4.80 / 7.20 & --\\
+ & trigram & 28.2 & 0.863 & 0.11 / 1.21 & 255 queries\\
+ & FastBEST & 12.0 & 0.562 & 0.16 / 1.44 & 191 queries\\
+ & bit vectors, exact greedy & 3.1 & 0.465 & 0.34 / 2.38 & 176 queries\\
+\addlinespace
+ACL, known & literal scan & -- & 1.000 & 5.14 / 6.85 & --\\
+ & trigram & 25.3 & 0.893 & 0.09 / 1.92 & 215 queries\\
+ & FastBEST & 9.9 & 0.214 & 0.15 / 14.11 & 128 queries\\
+ & bit vectors, exact greedy & 2.1 & 0.506 & 1.42 / 4.33 & 97 queries\\
+\addlinespace
+LogHub, known & literal scan & -- & 0.037 & 0.40 / 1.88 & --\\
+ & trigram & 12.8 & 0.035 & 0.03 / 0.17 & 858 queries\\
+ & FastBEST & 1.1 & 0.035 & 0.03 / 0.16 & 792 queries\\
+ & bit vectors, exact greedy & 0.43 & 0.036 & 0.04 / 0.19 & 338 queries\\
+\bottomrule\end{tabular}

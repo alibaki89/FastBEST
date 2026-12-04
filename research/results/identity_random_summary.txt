@@ -1,0 +1,7 @@
+instr_set_equals_released 1000 / 1000
+prep_identical 1000 / 1000
+card_order_identical_all12 1000 / 1000
+budget 1000 / 1000
+budget_khuller 1000 / 1000
+par_set_equals_ref 857 / 1000
+instances with >=2 keys (card): 732  (budget): 635  max keys: 31

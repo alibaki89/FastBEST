@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use FastBEST, please cite this unpublished research manuscript."
+title: "FastBEST: Making Exact Benefit-Based N-Gram Selection Practical for Regular Expression Indexing"
+authors:
+  - given-names: Ali
+    family-names: Baki
+    affiliation: University of Stuttgart
+version: "0.1.0"
+type: software

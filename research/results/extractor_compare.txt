@@ -1,0 +1,20 @@
+random_regexes=1500 framework_with_literals=531 framework_unsound_regexes=171 fastbest_with_literals=768 fastbest_unsound_regexes=0
+  framework unsound on: \.{0,2}
+  framework unsound on: [ab](1+)*(?:[ab]?\.{1,3}[ab]{0,2}|(?:(?i:a)?)?){0,2}(?:$$\.){0,2}|.*\.
+  framework unsound on: [^a]+|(([a]{2,}[a]*))?\d?a\x61{1,3}
+  framework unsound on: \x61{2}\b
+  framework unsound on: [ab]{0,2} A{2}(b{2,}[ab]+\s){0,2}|.?b{1,3}
+  framework unsound on: (?:^\b(?:ba)?)*(?i:1a){2,}\.[a]{0,2}|(?i:1a)
+  framework unsound on:  {1,3}\.^|A{2,}((?:\b){2,}ba((?:ba){1,3}ba\w+(?:)){0,2}){0,2}\w|^abba\.
+  framework unsound on: (?:abb{0,2}(?:){2})|(?:\w+)A{2,}
+gen/cpython/train.txt queries=2000 identical_literal_sets=2000 framework_none=0 fastbest_none=0
+gen/cpython/eval_random.txt queries=1000 identical_literal_sets=1000 framework_none=0 fastbest_none=0
+gen/cpython/eval_unseen.txt queries=1000 identical_literal_sets=1000 framework_none=0 fastbest_none=0
+gen/cpython/eval_B.txt queries=1000 identical_literal_sets=1000 framework_none=0 fastbest_none=0
+gen/cpython/eval_C.txt queries=1000 identical_literal_sets=1000 framework_none=0 fastbest_none=0
+gen/acl/train.txt queries=1000 identical_literal_sets=1000 framework_none=0 fastbest_none=0
+gen/acl/eval_unseen.txt queries=1000 identical_literal_sets=1000 framework_none=0 fastbest_none=0
+gen/loghub/all.txt queries=1139 identical_literal_sets=1107 framework_none=32 fastbest_none=0
+gen/enron/all.txt queries=103 identical_literal_sets=94 framework_none=44 fastbest_none=37
+gen/robust/train.txt queries=500 identical_literal_sets=500 framework_none=0 fastbest_none=0
+gen/linux/train.txt queries=2000 identical_literal_sets=2000 framework_none=0 fastbest_none=0

@@ -1,0 +1,187 @@
+{
+"rg_vs_re2_identical_200": true,
+"scales": [
+"128M",
+"256M",
+"512M",
+"1024M"
+],
+"verified": {
+"128M|train|none_sub200": [
+"0",
+"0"
+],
+"128M|train|litscan_sub200": [
+"0",
+"0"
+],
+"128M|train|multiscan": [
+"0",
+"0"
+],
+"128M|train|trigram": [
+"0",
+"0"
+],
+"128M|train|fastbest_B4N": [
+"0",
+"0"
+],
+"128M|train|bits_freq_k128": [
+"0",
+"0"
+],
+"128M|train|bits_incr_k128": [
+"0",
+"0"
+],
+"128M|train|bits_incr_k128_sample1M": [
+"0",
+"0"
+],
+"128M|train|fastbest_K2000": [
+"0",
+"0"
+],
+"128M|eval_random|none_sub200": [
+"0",
+"0"
+],
+"128M|eval_random|litscan_sub200": [
+"0",
+"0"
+],
+"128M|eval_random|multiscan": [
+"0",
+"0"
+],
+"128M|eval_random|trigram": [
+"0",
+"0"
+],
+"128M|eval_random|fastbest_B4N": [
+"0",
+"0"
+],
+"128M|eval_random|bits_freq_k128": [
+"0",
+"0"
+],
+"128M|eval_random|bits_incr_k128": [
+"0",
+"0"
+],
+"256M|train|none_sub200": [
+"0",
+"0"
+],
+"256M|train|litscan_sub200": [
+"0",
+"0"
+],
+"256M|train|multiscan": [
+"0",
+"0"
+],
+"256M|train|trigram": [
+"0",
+"0"
+],
+"256M|train|fastbest_B4N": [
+"0",
+"0"
+],
+"256M|train|bits_freq_k128": [
+"0",
+"0"
+],
+"256M|train|bits_incr_k128_sample1M": [
+"0",
+"0"
+],
+"256M|train|fastbest_K2000": [
+"0",
+"0"
+],
+"256M|eval_random|none_sub200": [
+"0",
+"0"
+],
+"256M|eval_random|litscan_sub200": [
+"0",
+"0"
+],
+"256M|eval_random|multiscan": [
+"0",
+"0"
+],
+"256M|eval_random|trigram": [
+"0",
+"0"
+],
+"256M|eval_random|fastbest_B4N": [
+"0",
+"0"
+],
+"256M|eval_random|bits_freq_k128": [
+"0",
+"0"
+],
+"512M|train|none_sub200": [
+"0",
+"0"
+],
+"512M|train|litscan_sub200": [
+"0",
+"0"
+],
+"512M|train|multiscan": [
+"0",
+"0"
+],
+"512M|train|trigram": [
+"0",
+"0"
+],
+"512M|train|fastbest_B4N": [
+"0",
+"0"
+],
+"512M|train|bits_freq_k128": [
+"0",
+"0"
+],
+"512M|train|bits_incr_k128_sample1M": [
+"0",
+"0"
+],
+"1024M|train|none_sub200": [
+"0",
+"0"
+],
+"1024M|train|litscan_sub200": [
+"0",
+"0"
+],
+"1024M|train|multiscan": [
+"0",
+"0"
+],
+"1024M|train|trigram": [
+"0",
+"0"
+],
+"1024M|train|fastbest_B4N": [
+"0",
+"0"
+],
+"1024M|train|bits_freq_k128": [
+"0",
+"0"
+],
+"1024M|train|bits_incr_k128_sample1M": [
+"0",
+"0"
+]
+}
+}

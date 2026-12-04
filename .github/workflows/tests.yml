@@ -1,0 +1,24 @@
+name: FastBEST Tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake python3 pkg-config
+      - name: Verify experimental results
+        run: python3 paper/claims_check.py
+      - name: Core correctness tests
+        working-directory: fastbest
+        run: make test-core
+      - name: Build and test FastBEST
+        working-directory: fastbest
+        run: |
+          bash scripts/get_re2.sh
+          make -j2
+          make test

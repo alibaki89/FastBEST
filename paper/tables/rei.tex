@@ -1,0 +1,11 @@
+\begin{tabular}{llcccc}\toprule
+Workload & Queries & $k=64$ & $k=128$ & $k=256$ & $k=512$\\\midrule
+CPython 200k & known & 0.026 / \textbf{0.140} & 0.070 / \textbf{0.465} & 0.325 / \textbf{0.770} & 0.696 / \textbf{0.814}\\
+CPython 200k & held-out & 0.031 / \textbf{0.107} & 0.091 / \textbf{0.266} & 0.301 / \textbf{0.388} & 0.595 / 0.502\\
+CPython 200k & unseen literals & 0.000 / \textbf{0.001} & 0.000 / \textbf{0.001} & 0.001 / \textbf{0.003} & 0.009 / \textbf{0.015}\\
+ACL authors & known & 0.178 / \textbf{0.264} & 0.349 / \textbf{0.506} & 0.628 / \textbf{0.731} & 0.754 / \textbf{0.757}\\
+ACL authors & held-out & 0.164 / \textbf{0.231} & 0.340 / \textbf{0.411} & 0.604 / \textbf{0.619} & 0.702 / 0.698\\
+ACL authors & unseen names & 0.019 / \textbf{0.022} & 0.047 / \textbf{0.052} & 0.161 / 0.140 & 0.298 / 0.286\\
+LogHub rules & known & 0.021 / \textbf{0.033} & 0.027 / \textbf{0.036} & 0.032 / \textbf{0.036} & 0.035 / \textbf{0.036}\\
+LogHub rules & half held out & 0.014 / \textbf{0.016} & 0.018 / \textbf{0.019} & 0.020 / \textbf{0.020} & 0.022 / 0.020\\
+\bottomrule\end{tabular}

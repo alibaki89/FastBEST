@@ -1,0 +1,5 @@
+records,queries,K,B,ref_selected,ref_total_s,ref_loop_s,ed_order_identical,ed_total_s,es_order_identical,es_total_s,ld_order_identical,ld_total_s,ls_order_identical,ls_total_s,par2_set_equal,par2_total_s,par2_overlap
+2000,q200.txt,20,,20,7.34197,6.97095,True,0.00554881,True,0.0131058,True,0.00525653,True,0.00565418,True,7.81172,20
+1000,q200.txt,,300,126,78.9788,78.786,True,0.00512847,True,0.00637647,True,0.0040438,True,0.00392234,,,
+2000,q200.txt,40,2000,40,21.2221,20.8447,True,0.00601103,True,0.00561501,True,0.00541914,True,0.0051875,,,
+5000,q200.txt,50,,50,75.6137,74.6778,True,0.0128141,True,0.0643631,True,0.0112531,True,0.0135702,True,75.5166,50
